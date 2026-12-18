@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Monev UMKM Naik Kelas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6EFE3; --panel:#EDE0CB; --card:#FFFCF6; --line:#E2D3BB;
+    --ink:#2F2620; --muted:#7B6B5B; --accent:#A8481F; --accent-ink:#FFFFFF;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;
+    font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:var(--ink)}
+  button{font-family:inherit}
+
+  /* Kanvas tetap 1600x900 (16:9), diskalakan otomatis agar pas di Google Sites */
+  #frame{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;
+    display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;padding:20px}
+
+  /* ---------- Sidebar (slicer) ---------- */
+  #side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 18px;
+    display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+  #side h2{margin:0;font-size:18px;font-weight:800;letter-spacing:-.01em}
+  .hint{margin:-4px 0 0;font-size:12px;color:var(--muted);line-height:1.4}
+  .slicer-title{margin:8px 0 0;font-size:13px;font-weight:700}
+  .slicer-btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;height:32px;padding:0 8px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+    transition:background .12s,color .12s,border-color .12s}
+  .slicer-btn:hover{border-color:var(--accent)}
+  .slicer-btn:focus-visible,#reset:focus-visible,#csvfile:focus-visible{outline:3px solid #3A78B5;outline-offset:2px}
+  .slicer-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .sl{display:grid;gap:6px}
+  .sl.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sl.one{grid-template-columns:minmax(0,1fr)}
+  #reset{appearance:none;border:1.5px solid var(--accent);background:transparent;color:var(--accent);
+    height:38px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;margin-top:auto}
+  #reset:disabled{opacity:.4;cursor:default}
+  #reset:not(:disabled):hover{background:var(--accent);color:var(--accent-ink)}
+  #side .foot{font-size:11px;color:var(--muted);line-height:1.5}
+  #status.err{color:#9B2C1A;font-weight:600}
+
+  /* ---------- Konten utama ---------- */
+  #main{display:grid;grid-template-rows:56px 120px minmax(0,1fr);gap:16px;min-width:0;min-height:0}
+  #head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  #head h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+  #head .meta{font-size:12px;color:var(--muted);text-align:right;line-height:1.5}
+
+  #cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;min-width:0;min-height:0}
+  .kpi{padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+  .kpi .lbl{font-size:14px;font-weight:600;color:var(--muted)}
+  .kpi .val{display:block;font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1.15;
+    white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .kpi .sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  #charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:16px;min-height:0}
+  .chart{padding:14px 18px 12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+  .chart h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.005em}
+  .cv{position:relative;flex:1;min-width:0;min-height:0}
+  .cv canvas{position:absolute;inset:0}
+
+  /* ---------- Pesan kosong / galat ---------- */
+  #overlay{position:absolute;inset:0;background:rgba(246,239,227,.94);display:none;align-items:center;justify-content:center;z-index:10}
+  #overlay.on{display:flex}
+  #overlay .box{width:620px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 36px}
+  #overlay h2{margin:0 0 10px;font-size:24px;font-weight:800}
+  #overlay p{margin:0 0 12px;font-size:15px;line-height:1.55}
+  #overlay code{background:var(--bg);padding:2px 6px;border-radius:5px;font-size:13px}
+  #overlay .alt{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div id="frame">
+  <!-- ===== Slicer interaktif (sisi kiri) ===== -->
+  <aside id="side" aria-label="Filter data">
+    <h2>Filter</h2>
+    <p class="hint">Klik untuk memilih. Boleh lebih dari satu. Tanpa pilihan, semua data tampil.</p>
+
+    <p class="slicer-title">Kecamatan</p>
+    <div class="sl two" id="sl-kec" role="group" aria-label="Slicer Kecamatan"></div>
+
+    <p class="slicer-title">Jenis Usaha</p>
+    <div class="sl one" id="sl-jenis" role="group" aria-label="Slicer Jenis Usaha"></div>
+
+    <p class="slicer-title">Produk Unggulan (menurut petugas)</p>
+    <div class="sl two" id="sl-unggul" role="group" aria-label="Slicer Produk Unggulan"></div>
+
+    <button id="reset" type="button" disabled>Hapus semua filter</button>
+    <div class="foot">
+      <div id="status">Memuat data…</div>
+      <div>M = miliar &nbsp;·&nbsp; jt = juta &nbsp;·&nbsp; rb = ribu</div>
+    </div>
+  </aside>
+
+  <!-- ===== Konten ===== -->
+  <main id="main">
+    <div id="head">
+      <h1>Dashboard Monev UMKM Naik Kelas</h1>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <section id="cards" aria-label="Ringkasan">
+      <div class="card kpi"><div class="lbl">Jumlah UMKM</div><span class="val" id="k-n">–</span><div class="sub" id="s-n">&nbsp;</div></div>
+      <div class="card kpi"><div class="lbl">Total Omzet 2025</div><span class="val" id="k-omzet">–</span><div class="sub" id="s-omzet">&nbsp;</div></div>
+      <div class="card kpi"><div class="lbl">UMKM dengan Omzet Meningkat</div><span class="val" id="k-naik">–</span><div class="sub" id="s-naik">&nbsp;</div></div>
+      <div class="card kpi"><div class="lbl">Tenaga Kerja 2025</div><span class="val" id="k-tk">–</span><div class="sub" id="s-tk">&nbsp;</div></div>
+    </section>
+
+    <section id="charts">
+      <div class="card chart"><h3>Total Omzet UMKM per Tahun</h3><div class="cv"><canvas id="c1" role="img" aria-label="Diagram kolom total omzet UMKM per tahun"></canvas></div></div>
+      <div class="card chart"><h3>Total Omzet 2025 per Kecamatan</h3><div class="cv"><canvas id="c2" role="img" aria-label="Diagram batang total omzet 2025 per kecamatan"></canvas></div></div>
+      <div class="card chart"><h3>Kisaran Peningkatan Omzet per Tahun</h3><div class="cv"><canvas id="c3" role="img" aria-label="Diagram pie kisaran peningkatan omzet per tahun"></canvas></div></div>
+      <div class="card chart"><h3>Pembinaan yang Paling Berpengaruh</h3><div class="cv"><canvas id="c4" role="img" aria-label="Diagram batang pembinaan yang paling berpengaruh"></canvas></div></div>
+    </section>
+  </main>
+
+  <!-- ===== Pesan saat data belum tersambung ===== -->
+  <div id="overlay" role="alertdialog" aria-live="polite">
+    <div class="box">
+      <h2 id="ov-title"></h2>
+      <p id="ov-text"></p>
+      <div class="alt">
+        Ingin mencoba tampilannya dulu? Pilih file CSV hasil unduhan dari Google Sheet:
+        <br><input type="file" id="csvfile" accept=".csv,text/csv" style="margin-top:8px">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script>
+/* =====================================================================
+   PENGATURAN — cukup ubah dua baris ini
+   ===================================================================== */
+// Tempel URL "Publikasikan ke web" (format CSV) dari Google Sheet di antara tanda kutip.
+// Contoh bentuknya: https://docs.google.com/spreadsheets/d/e/2PACX-xxxx/pub?gid=0&single=true&output=csv
+var SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ11cA06PREvcigm3pVYdMli3vb6S--suVMCk7Lkh_Xc7S4X0QjnAzCYko5xOgutsSQOG1LPrgiYodP/pub?gid=1267328746&single=true&output=csv';
+
+// Seberapa sering dashboard mengambil data terbaru (milidetik). 60000 = 1 menit.
+var REFRESH_MS = 60000;
+
+/* =====================================================================
+   FUNGSI BANTU
+   ===================================================================== */
+
+/* parseNum — membaca angka berformat Rupiah gaya US/UK, mis. "Rp 25,390,229,849"
+   1. Hilangkan "Rp" dan spasi   2. Hapus semua koma   3. Ubah ke angka (Number)
+   Teks seperti "Tidak ada" atau "Rp -" dibaca sebagai 0.                       */
+function parseNum(val){
+  if (val === null || val === undefined) return 0;
+  if (typeof val === 'number') return isFinite(val) ? val : 0;
+  var s = String(val);
+  s = s.replace(/Rp/gi, '');          // 1. hilangkan "Rp"
+  s = s.replace(/[\s\u00a0]/g, '');   // 1. hilangkan spasi
+  // Pengaman: jika Google Sheet berlokal Indonesia, angka datang sebagai "500.000,00" (koma = desimal).
+  if (/^-?(\d{1,3}(\.\d{3})+|\d+),\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  s = s.replace(/,/g, '');            // 2. hapus koma pemisah ribuan (format US/UK)
+  // Pengaman: "69.972.000" (titik = pemisah ribuan, tanpa desimal).
+  if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  var neg = /^\(.*\)$/.test(s);
+  if (neg) s = s.slice(1, -1);
+  var n = Number(s);                  // 3. ubah ke angka
+  if (s === '' || !isFinite(n)) return 0;
+  return neg ? -n : n;
+}
+
+function fmtInt(n){
+  var r = Math.round(n), neg = r < 0;
+  var t = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '-' : '') + t;
+}
+function fmtRp(n){ return 'Rp ' + fmtInt(n); }
+function fixed1(x){ return (Math.round(x * 10) / 10).toFixed(1).replace('.', ',').replace(/,0$/, ''); }
+function compact(n, withRp){
+  var a = Math.abs(n), v = n, u = '';
+  if (a >= 1e12){ v = n / 1e12; u = ' T'; }
+  else if (a >= 1e9){ v = n / 1e9; u = ' M'; }
+  else if (a >= 1e6){ v = n / 1e6; u = ' jt'; }
+  else if (a >= 1e3){ v = n / 1e3; u = ' rb'; }
+  else return (withRp ? 'Rp ' : '') + fmtInt(n);
+  return (withRp ? 'Rp ' : '') + fixed1(v) + u;
+}
+function fmtPct(x){ return fixed1(x) + '%'; }
+
+/* Pembaca CSV (mendukung nilai di dalam tanda kutip yang berisi koma, mis. "Rp 25,390,229,849") */
+function parseCSV(text){
+  var rows = [], row = [], f = '', q = false, i, c;
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  for (i = 0; i < text.length; i++){
+    c = text.charAt(i);
+    if (q){
+      if (c === '"'){ if (text.charAt(i + 1) === '"'){ f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ','){ row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r'){
+      if (c === '\r' && text.charAt(i + 1) === '\n') i++;
+      row.push(f); f = ''; rows.push(row); row = [];
+    } else f += c;
+  }
+  if (f !== '' || row.length){ row.push(f); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(x){ return String(x).trim() !== ''; }); });
+}
+
+/* =====================================================================
+   ATURAN PENGELOMPOKAN DATA
+   ===================================================================== */
+var JENIS_ORDER = ['Makanan/Minuman', 'Kerajinan', 'Jasa', 'Fashion', 'Lainnya'];
+// Jenis usaha diketik bebas di formulir, jadi dikelompokkan berdasarkan kata kunci.
+function groupJenis(s){
+  var t = String(s).toLowerCase();
+  if (t.indexOf('jasa') >= 0) return 'Jasa';
+  if (t.indexOf('fashion') >= 0) return 'Fashion';
+  if (/makan|minum|kuliner|frozen|sembako|pletok|keripik|telur|santan/.test(t)) return 'Makanan/Minuman';
+  if (/kerajinan|craft|rajut/.test(t)) return 'Kerajinan';
+  return 'Lainnya';
+}
+var RANGE_ORDER = ['5-25%', '25-50%', '50-100%', '>100%'];
+var PEMBINAAN = ['Digital Marketing', 'Akses Pasar / Mitra', 'Legalitas Usaha', 'Logo dan Kemasan', 'Pencatatan Keuangan'];
+
+/* =====================================================================
+   WARNA (sudah divalidasi: mudah dibedakan, termasuk untuk buta warna)
+   ===================================================================== */
+var INK = '#2F2620', MUTED = '#7B6B5B', SURFACE = '#FFFCF6', GRIDC = '#EEE3D0';
+var BAR = '#A8481F';
+var CAT = ['#A8481F', '#E8A317', '#3F8F5F', '#3A78B5'];
+var FALLBACK = '#9A8F85';
+
+/* =====================================================================
+   STATE & DATA
+   ===================================================================== */
+var DATA = [];
+var DIMS = [
+  { key: 'kec',    el: 'sl-kec',    order: null },
+  { key: 'jenis',  el: 'sl-jenis',  order: JENIS_ORDER },
+  { key: 'unggul', el: 'sl-unggul', order: ['Ya', 'Tidak'] }
+];
+var sel = { kec: new Set(), jenis: new Set(), unggul: new Set() };
+var built = {};
+var charts = {};
+var scale = 1;
+
+function $(id){ return document.getElementById(id); }
+
+function ingest(csvText){
+  var rows = parseCSV(csvText);
+  if (rows.length < 2) throw new Error('Isi sheet kosong atau bukan CSV.');
+  var head = rows[0].map(function(h){ return String(h).trim().toLowerCase().replace(/\s+/g, ' '); });
+  var need = {
+    jenis: 'jenis usaha', kec: 'kecamatan', o23: 'omzet 2023', o24: 'omzet 2024', o25: 'omzet 2025',
+    naik: 'omzet meningkat setiap tahun', range: 'kisaran peningkatan', bina: 'pembinaan berpengaruh',
+    tk: 'tenaga kerja 2025', unggul: 'produk unggulan'
+  };
+  var idx = {}, missing = [];
+  Object.keys(need).forEach(function(k){
+    var p = head.indexOf(need[k]);
+    if (p < 0) missing.push(need[k]); else idx[k] = p;
+  });
+  if (missing.length) throw new Error('Kolom tidak ditemukan: ' + missing.join(', ') + '. Cek baris judul di sheet.');
+
+  function cell(r, k){ return String(r[idx[k]] === undefined ? '' : r[idx[k]]).trim(); }
+  var out = [];
+  for (var i = 1; i < rows.length; i++){
+    var r = rows[i];
+    if (!cell(r, 'kec') && !cell(r, 'jenis')) continue;          // lewati baris kosong
+    var bina = [];
+    cell(r, 'bina').split(',').forEach(function(tok){
+      tok = tok.trim(); if (!tok) return;
+      var hit = null;
+      PEMBINAAN.forEach(function(p){ if (p.toLowerCase() === tok.toLowerCase()) hit = p; });
+      var name = hit || 'Lainnya';
+      if (bina.indexOf(name) < 0) bina.push(name);
+    });
+    var rg = cell(r, 'range').replace(/\s+/g, '');
+    out.push({
+      kec: cell(r, 'kec') || '(tanpa kecamatan)',
+      jenis: groupJenis(cell(r, 'jenis')),
+      unggul: cell(r, 'unggul') || '(belum dinilai)',
+      o23: parseNum(r[idx.o23]), o24: parseNum(r[idx.o24]), o25: parseNum(r[idx.o25]),
+      naik: cell(r, 'naik').toLowerCase() === 'ya',
+      range: rg,
+      bina: bina,
+      tk: parseNum(r[idx.tk])
+    });
+  }
+  if (!out.length) throw new Error('Tidak ada baris data yang terbaca.');
+  DATA = out;
+}
+
+function filtered(){
+  return DATA.filter(function(r){
+    return DIMS.every(function(d){ return !sel[d.key].size || sel[d.key].has(r[d.key]); });
+  });
+}
+
+/* =====================================================================
+   SLICER
+   ===================================================================== */
+function buildSlicers(){
+  DIMS.forEach(function(d){
+    var seen = {};
+    DATA.forEach(function(r){ seen[r[d.key]] = 1; });
+    var items = Object.keys(seen).sort(function(a, b){
+      if (d.order){
+        var ia = d.order.indexOf(a), ib = d.order.indexOf(b);
+        ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib;
+        if (ia !== ib) return ia - ib;
+      }
+      return a.localeCompare(b, 'id');
+    });
+    sel[d.key].forEach(function(v){ if (!seen[v]) sel[d.key].delete(v); });
+    var key = items.join('|');
+    if (built[d.key] !== key){
+      built[d.key] = key;
+      var box = $(d.el); box.innerHTML = '';
+      items.forEach(function(v){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'slicer-btn'; b.textContent = v; b.title = v;
+        b.setAttribute('data-d', d.key); b.setAttribute('data-v', v); b.setAttribute('aria-pressed', 'false');
+        box.appendChild(b);
+      });
+    }
+  });
+  syncSlicers();
+}
+function syncSlicers(){
+  var btns = document.querySelectorAll('.slicer-btn'), any = false;
+  for (var i = 0; i < btns.length; i++){
+    var b = btns[i], on = sel[b.getAttribute('data-d')].has(b.getAttribute('data-v'));
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  DIMS.forEach(function(d){ if (sel[d.key].size) any = true; });
+  $('reset').disabled = !any;
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('.slicer-btn') : null;
+  if (!b) return;
+  var set = sel[b.getAttribute('data-d')], v = b.getAttribute('data-v');
+  if (set.has(v)) set.delete(v); else set.add(v);
+  syncSlicers(); render();
+});
+$('reset').addEventListener('click', function(){
+  DIMS.forEach(function(d){ sel[d.key].clear(); });
+  syncSlicers(); render();
+});
+
+/* =====================================================================
+   CHART
+   ===================================================================== */
+function lum(hex){
+  var h = hex.replace('#', ''), r = parseInt(h.substr(0, 2), 16) / 255, g = parseInt(h.substr(2, 2), 16) / 255, b = parseInt(h.substr(4, 2), 16) / 255;
+  function f(c){ return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function labelOn(bg){ return lum(bg) > 0.3 ? INK : '#FFFFFF'; }
+
+function initCharts(){
+  Chart.register(ChartDataLabels);
+  Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = MUTED;
+  Chart.defaults.devicePixelRatio = Math.max(1, (window.devicePixelRatio || 1) * scale);
+  Chart.defaults.animation.duration = 350;
+  Chart.defaults.plugins.datalabels.display = false;
+  Chart.defaults.plugins.tooltip.backgroundColor = INK;
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.cornerRadius = 8;
+
+  var axisTitle = function(t){ return { display: true, text: t, color: MUTED, font: { size: 12, weight: '600' } }; };
+  var dl = function(fmt, anchorAlign){ return { display: true, anchor: 'end', align: 'end', offset: 3, color: INK, font: { size: 12, weight: '700' }, formatter: fmt }; };
+
+  // 1) Kolom: total omzet per tahun
+  charts.c1 = new Chart($('c1'), {
+    type: 'bar',
+    data: { labels: ['2023', '2024', '2025'], datasets: [{ data: [], backgroundColor: BAR, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 90 }] },
+    options: {
+      responsive: false, maintainAspectRatio: false, layout: { padding: { top: 6, right: 6 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: function(c){ return ' Total Omzet: ' + fmtRp(c.parsed.y); } } },
+        datalabels: dl(function(v){ return compact(v, true); })
+      },
+      scales: {
+        x: { title: axisTitle('Tahun'), grid: { display: false }, ticks: { color: INK, font: { weight: '600' } }, border: { color: GRIDC } },
+        y: { title: axisTitle('Total Omzet'), beginAtZero: true, grace: '14%', grid: { color: GRIDC }, border: { display: false },
+             ticks: { maxTicksLimit: 6, callback: function(v){ return compact(v, false); } } }
+      }
+    }
+  });
+
+  // 2) Batang horizontal: omzet 2025 per kecamatan
+  charts.c2 = new Chart($('c2'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: BAR, borderRadius: 3, borderSkipped: 'start', maxBarThickness: 22 }] },
+    options: {
+      indexAxis: 'y', responsive: false, maintainAspectRatio: false, layout: { padding: { right: 6 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: function(c){ return ' Total Omzet 2025: ' + fmtRp(c.parsed.x); } } },
+        datalabels: dl(function(v){ return compact(v, true); })
+      },
+      scales: {
+        x: { title: axisTitle('Total Omzet 2025'), beginAtZero: true, grace: '30%', grid: { color: GRIDC }, border: { display: false },
+             ticks: { maxTicksLimit: 5, callback: function(v){ return compact(v, false); } } },
+        y: { title: axisTitle('Kecamatan'), grid: { display: false }, border: { color: GRIDC }, ticks: { color: INK, font: { weight: '600' } } }
+      }
+    }
+  });
+
+  // 3) Pie: kisaran peningkatan omzet
+  charts.c3 = new Chart($('c3'), {
+    type: 'pie',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderColor: SURFACE, borderWidth: 2 }] },
+    options: {
+      responsive: false, maintainAspectRatio: false, layout: { padding: 6 },
+      plugins: {
+        legend: { position: 'right', labels: { color: INK, usePointStyle: true, pointStyle: 'circle', boxWidth: 9, boxHeight: 9, padding: 14, font: { size: 13, weight: '600' } } },
+        tooltip: { callbacks: { label: function(c){
+          var tot = c.dataset.data.reduce(function(a, b){ return a + b; }, 0);
+          return ' ' + c.label + ': ' + fmtInt(c.parsed) + ' UMKM (' + fmtPct(tot ? c.parsed / tot * 100 : 0) + ')';
+        } } },
+        datalabels: {
+          display: function(c){ var t = c.dataset.data.reduce(function(a, b){ return a + b; }, 0); return t > 0 && c.dataset.data[c.dataIndex] / t >= 0.05; },
+          color: function(c){ return labelOn(c.dataset.backgroundColor[c.dataIndex]); },
+          font: { size: 13, weight: '800' },
+          formatter: function(v, c){ var t = c.dataset.data.reduce(function(a, b){ return a + b; }, 0); return fmtPct(v / t * 100); }
+        }
+      }
+    }
+  });
+
+  // 4) Batang horizontal: pembinaan paling berpengaruh
+  charts.c4 = new Chart($('c4'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: BAR, borderRadius: 3, borderSkipped: 'start', maxBarThickness: 26 }] },
+    options: {
+      indexAxis: 'y', responsive: false, maintainAspectRatio: false, layout: { padding: { right: 6 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: function(c){ return ' ' + fmtInt(c.parsed.x) + ' UMKM memilih'; } } },
+        datalabels: dl(function(v){ return fmtInt(v); })
+      },
+      scales: {
+        x: { title: axisTitle('Jumlah UMKM'), beginAtZero: true, grace: '14%', grid: { color: GRIDC }, border: { display: false },
+             ticks: { maxTicksLimit: 5, callback: function(v){ return fmtInt(v); } } },
+        y: { title: axisTitle('Pembinaan / Pelatihan'), grid: { display: false }, border: { color: GRIDC }, ticks: { color: INK, font: { weight: '600' } } }
+      }
+    }
+  });
+}
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+function fitText(el, max, min){
+  var s = max; el.style.fontSize = s + 'px';
+  while (el.scrollWidth > el.clientWidth && s > min){ s -= 1; el.style.fontSize = s + 'px'; }
+}
+function sortDesc(map){ return Object.keys(map).sort(function(a, b){ return map[b] - map[a]; }); }
+
+function render(){
+  var rows = filtered(), n = rows.length, o23 = 0, o24 = 0, o25 = 0, naik = 0, tk = 0;
+  var byKec = {}, byRange = {}, byBina = {};
+  rows.forEach(function(r){
+    o23 += r.o23; o24 += r.o24; o25 += r.o25; tk += r.tk; if (r.naik) naik++;
+    byKec[r.kec] = (byKec[r.kec] || 0) + r.o25;
+    if (r.range){ byRange[r.range] = (byRange[r.range] || 0) + 1; }
+    r.bina.forEach(function(b){ byBina[b] = (byBina[b] || 0) + 1; });
+  });
+
+  // Scorecard
+  $('k-n').textContent = fmtInt(n);
+  $('k-omzet').textContent = fmtRp(o25);
+  $('k-naik').textContent = fmtPct(n ? naik / n * 100 : 0);
+  $('k-tk').textContent = fmtInt(tk);
+  $('s-n').textContent = 'Pelaku usaha yang dimonev';
+  $('s-omzet').textContent = o23 ? ((o25 >= o23 ? 'Naik ' : 'Turun ') + fmtPct(Math.abs((o25 - o23) / o23 * 100)) + ' dari 2023') : 'Belum ada data 2023';
+  $('s-naik').textContent = fmtInt(naik) + ' dari ' + fmtInt(n) + ' UMKM';
+  $('s-tk').textContent = 'Rata-rata ' + fixed1(n ? tk / n : 0) + ' orang per UMKM';
+  ['k-n', 'k-omzet', 'k-naik', 'k-tk'].forEach(function(id){ fitText($(id), 36, 16); });
+
+  // Chart 1
+  charts.c1.data.datasets[0].data = [o23, o24, o25];
+  charts.c1.update();
+
+  // Chart 2: omzet 2025 per kecamatan (terbesar di atas)
+  var kecs = sortDesc(byKec);
+  charts.c2.data.labels = kecs;
+  charts.c2.data.datasets[0].data = kecs.map(function(k){ return byKec[k]; });
+  charts.c2.update();
+
+  // Chart 3: kisaran peningkatan (urutan tetap, warna mengikuti kisaran)
+  var rg = Object.keys(byRange).sort(function(a, b){
+    var ia = RANGE_ORDER.indexOf(a), ib = RANGE_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  charts.c3.data.labels = rg;
+  charts.c3.data.datasets[0].data = rg.map(function(k){ return byRange[k]; });
+  charts.c3.data.datasets[0].backgroundColor = rg.map(function(k){ var i = RANGE_ORDER.indexOf(k); return i < 0 ? FALLBACK : CAT[i]; });
+  charts.c3.update();
+
+  // Chart 4: pembinaan
+  var bs = sortDesc(byBina);
+  charts.c4.data.labels = bs;
+  charts.c4.data.datasets[0].data = bs.map(function(k){ return byBina[k]; });
+  charts.c4.update();
+}
+
+/* =====================================================================
+   AMBIL DATA (Google Sheet → CSV) & PERBARUI OTOMATIS
+   ===================================================================== */
+function two(n){ return (n < 10 ? '0' : '') + n; }
+function stamp(){ var d = new Date(); return two(d.getHours()) + '.' + two(d.getMinutes()) + '.' + two(d.getSeconds()); }
+function setStatus(t, err){ var s = $('status'); s.textContent = t; s.className = err ? 'err' : ''; }
+function showOverlay(title, text){ $('ov-title').textContent = title; $('ov-text').innerHTML = text; $('overlay').classList.add('on'); }
+function hideOverlay(){ $('overlay').classList.remove('on'); }
+
+function applyData(csvText, sourceLabel){
+  ingest(csvText);
+  buildSlicers();
+  render();
+  hideOverlay();
+  $('meta').innerHTML = fmtInt(DATA.length) + ' baris data<br>Diperbarui ' + stamp();
+  setStatus(sourceLabel + ' · diperbarui ' + stamp(), false);
+}
+
+function load(){
+  if (!SHEET_CSV_URL){
+    if (!DATA.length){
+      setStatus('Belum tersambung ke Google Sheet', true);
+      showOverlay('Hubungkan ke Google Sheet',
+        'Buka file ini di editor, lalu tempel URL CSV dari Google Sheet ke variabel <code>SHEET_CSV_URL</code> di bagian <code>PENGATURAN</code>.<br>' +
+        'Caranya: di Google Sheet pilih <code>File → Bagikan → Publikasikan ke web</code>, pilih sheet <code>DATA</code>, format <code>CSV</code>, lalu salin tautannya.');
+    }
+    return;
+  }
+  var url = SHEET_CSV_URL + (SHEET_CSV_URL.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now();
+  fetch(url, { cache: 'no-store' })
+    .then(function(res){ if (!res.ok) throw new Error('Server menjawab ' + res.status); return res.text(); })
+    .then(function(txt){
+      if (/^\s*<(!doctype|html)/i.test(txt)) throw new Error('Tautan bukan CSV. Pastikan format yang dipilih saat publikasi adalah CSV.');
+      applyData(txt, 'Google Sheet');
+    })
+    .catch(function(err){
+      setStatus('Gagal memuat: ' + err.message, true);
+      if (!DATA.length) showOverlay('Data belum bisa dimuat', 'Penyebab: ' + String(err.message).replace(/</g, '&lt;') + '<br>Dashboard akan mencoba lagi otomatis. Periksa juga bahwa sheet sudah dipublikasikan ke web.');
+    });
+}
+
+$('csvfile').addEventListener('change', function(e){
+  var f = e.target.files && e.target.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){ try { applyData(String(rd.result), 'File lokal'); } catch (err){ setStatus(err.message, true); alert(err.message); } };
+  rd.readAsText(f);
+});
+
+/* =====================================================================
+   SKALA 16:9 — dashboard selalu pas di dalam bingkai Google Sites
+   ===================================================================== */
+function fit(){
+  var vw = window.innerWidth, vh = window.innerHeight;
+  scale = Math.min(vw / 1600, vh / 900);
+  var fr = $('frame');
+  fr.style.transform = 'scale(' + scale + ')';
+  fr.style.left = Math.max(0, (vw - 1600 * scale) / 2) + 'px';
+  fr.style.top = Math.max(0, (vh - 900 * scale) / 2) + 'px';
+  if (charts.c1){
+    var dpr = Math.max(1, (window.devicePixelRatio || 1) * scale);
+    Object.keys(charts).forEach(function(k){
+      var box = charts[k].canvas.parentNode;   // ukuran layout (tidak terpengaruh skala)
+      charts[k].options.devicePixelRatio = dpr;
+      charts[k].resize(box.clientWidth, box.clientHeight);
+    });
+  }
+}
+window.addEventListener('resize', fit);
+
+/* =====================================================================
+   MULAI
+   ===================================================================== */
+fit();
+if (typeof Chart === 'undefined'){
+  showOverlay('Pustaka grafik gagal dimuat', 'Periksa koneksi internet lalu muat ulang halaman. Dashboard memakai Chart.js dari CDN jsDelivr.');
+} else {
+  initCharts();
+  fit();
+  load();
+  setInterval(load, REFRESH_MS);
+  if (document.fonts && document.fonts.ready){
+    document.fonts.ready.then(function(){ if (DATA.length) render(); });
+  }
+}
+</script>
+</body>
+</html>

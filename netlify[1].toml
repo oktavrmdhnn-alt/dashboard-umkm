@@ -1,0 +1,3 @@
+# Situs statis: tidak ada proses build, Netlify langsung menayangkan index.html
+[build]
+  publish = "."
